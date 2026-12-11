@@ -1,0 +1,276 @@
+import pygame
+import random
+import math
+import sys
+
+pygame.init()
+
+WIDTH, HEIGHT = 950, 650
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Starry Night Voxel Swirl — Pygame")
+clock = pygame.time.Clock()
+
+# Palette inspirée de La Nuit étoilée en version voxel
+SKY_DEEP = (14, 24, 58)
+SWIRL_BLUE = (48, 86, 152)
+SWIRL_LIGHT = (108, 162, 214)
+STAR_GOLD = (255, 218, 88)
+STAR_HALO = (255, 236, 158)
+CYPRESS_DARK = (24, 34, 38)
+HILL_DARK = (20, 28, 56)
+VILLAGE_WARM = (255, 206, 108)
+OUTLINE = (16, 18, 30)
+TEXT_COLOR = (246, 248, 255)
+GRAY = (144, 154, 182)
+
+font_medium = pygame.font.SysFont("Arial", 20, bold=True)
+font_small = pygame.font.SysFont("Arial", 14)
+
+
+class VoxelBrushStroke:
+    def __init__(self, x, y, color, speed_scale=1.0):
+        self.x = float(x)
+        self.y = float(y)
+        self.color = color
+        self.size = random.choice([6, 8, 10])
+        self.speed_scale = speed_scale
+        self.phase = random.uniform(0, math.pi * 2)
+        self.life = random.randint(140, 240)
+        self.max_life = self.life
+
+    def update(self, mouse_pos, ticks):
+        self.phase += 0.045
+        # Champ de tourbillons inspiré des courbes de Van Gogh
+        swirl_x = 480 + math.sin(ticks * 0.0008 + self.y * 0.006) * 140
+        swirl_y = 235 + math.cos(ticks * 0.0007 + self.x * 0.005) * 75
+        dx = self.x - swirl_x
+        dy = self.y - swirl_y
+        angle = math.atan2(dy, dx) + math.pi * 0.52
+
+        vx = math.cos(angle) * 1.45 * self.speed_scale
+        vy = math.sin(angle) * 1.15 * self.speed_scale
+
+        # Légère attraction/déviation près du curseur
+        if mouse_pos[1] > 70:
+            mdx = mouse_pos[0] - self.x
+            mdy = mouse_pos[1] - self.y
+            dist = math.hypot(mdx, mdy)
+            if 0 < dist < 130:
+                pull = (130 - dist) / 130 * 0.04
+                vx += (mdx / dist) * pull * 18
+                vy += (mdy / dist) * pull * 18
+
+        self.x += vx
+        self.y += vy
+        self.life -= 1
+
+        if self.x < 10:
+            self.x = WIDTH - 15
+        elif self.x > WIDTH - 10:
+            self.x = 15
+        if self.y < 75:
+            self.y = 430
+        elif self.y > 445:
+            self.y = 85
+
+    def draw(self, surface):
+        if self.life <= 0:
+            return
+        alpha = max(30, min(220, int((self.life / self.max_life) * 220)))
+        s = pygame.Surface((self.size + 4, self.size + 4), pygame.SRCALPHA)
+        pygame.draw.rect(s, (*self.color, alpha), (2, 2, self.size, self.size))
+        surface.blit(s, (int(self.x) - self.size // 2, int(self.y) - self.size // 2))
+
+
+class VoxelStar:
+    def __init__(self, x, y):
+        self.x = float(x)
+        self.y = float(y)
+        self.phase = random.uniform(0, math.pi * 2)
+
+    def update(self):
+        self.phase += 0.06
+
+    def draw(self, surface):
+        ix, iy = int(self.x), int(self.y)
+        pulse = 0.85 + 0.25 * math.sin(self.phase)
+
+        halo_r = int(28 * pulse)
+        halo = pygame.Surface((halo_r * 2, halo_r * 2), pygame.SRCALPHA)
+        pygame.draw.rect(halo, (*STAR_HALO, 45), (0, 0, halo_r * 2, halo_r * 2))
+        surface.blit(halo, (ix - halo_r, iy - halo_r))
+
+        # Croix et cœur voxel doré
+        pygame.draw.rect(surface, OUTLINE, (ix - 9, iy - 5, 18, 10))
+        pygame.draw.rect(surface, OUTLINE, (ix - 5, iy - 9, 10, 18))
+        pygame.draw.rect(surface, STAR_GOLD, (ix - 7, iy - 3, 14, 6))
+        pygame.draw.rect(surface, STAR_GOLD, (ix - 3, iy - 7, 6, 14))
+        pygame.draw.rect(surface, (255, 252, 225), (ix - 3, iy - 3, 6, 6))
+
+
+class LittleVoxelTraveler:
+    def __init__(self, x, y):
+        self.x = float(x)
+        self.y = float(y)
+        self.vx = 1.15
+        self.phase = 0.0
+
+    def update(self):
+        self.phase += 0.14
+        self.x += self.vx
+        if self.x < 80:
+            self.x = 80
+            self.vx = abs(self.vx)
+        elif self.x > WIDTH - 80:
+            self.x = WIDTH - 80
+            self.vx = -abs(self.vx)
+
+    def draw(self, surface):
+        ix, iy = int(self.x), int(self.y)
+        hop = -abs(int(math.sin(self.phase) * 3))
+        d = 1 if self.vx >= 0 else -1
+
+        pygame.draw.rect(surface, OUTLINE, (ix - 10, iy - 16 + hop, 20, 16))
+        pygame.draw.rect(surface, (238, 240, 250), (ix - 8, iy - 14 + hop, 16, 12))
+        pygame.draw.rect(surface, OUTLINE, (ix - 9, iy - 28 + hop, 18, 13))
+        pygame.draw.rect(surface, (238, 240, 250), (ix - 7, iy - 26 + hop, 14, 9))
+        # Chapeau jaune cubique
+        pygame.draw.rect(surface, OUTLINE, (ix - 11, iy - 33 + hop, 22, 6))
+        pygame.draw.rect(surface, STAR_GOLD, (ix - 9, iy - 31 + hop, 18, 3))
+        eye_x = ix + (3 if d == 1 else -5)
+        pygame.draw.rect(surface, OUTLINE, (eye_x, iy - 22 + hop, 3, 3))
+
+
+def draw_van_gogh_voxel_scene(surface, ticks):
+    surface.fill(SKY_DEEP)
+
+    # Croissant de lune voxel doré en haut à droite
+    mx, my = WIDTH - 145, 118
+    halo = pygame.Surface((96, 96), pygame.SRCALPHA)
+    pygame.draw.rect(halo, (*STAR_HALO, 42), (0, 0, 96, 96))
+    surface.blit(halo, (mx - 48, my - 48))
+    pygame.draw.rect(surface, OUTLINE, (mx - 20, my - 20, 40, 40))
+    pygame.draw.rect(surface, STAR_GOLD, (mx - 18, my - 18, 36, 36))
+    pygame.draw.rect(surface, SKY_DEEP, (mx - 6, my - 16, 26, 26))
+
+    # Collines cubiques à l'horizon
+    block = 24
+    for bx in range(0, WIDTH + block, block):
+        hill_h = int(75 + math.sin(bx * 0.008) * 28 + math.cos(bx * 0.015) * 14)
+        top_y = HEIGHT - 155 - hill_h
+        for by in range(top_y, HEIGHT - 90, block):
+            pygame.draw.rect(surface, HILL_DARK, (bx, by, block, block))
+            pygame.draw.rect(surface, OUTLINE, (bx, by, block, block), 1)
+
+    # Petit village cubique en contrebas
+    for vx, vw, vh in [(470, 32, 34), (512, 26, 26), (546, 36, 40), (592, 28, 28)]:
+        vy = HEIGHT - 135 - vh
+        pygame.draw.rect(surface, OUTLINE, (vx, vy, vw, vh))
+        pygame.draw.rect(surface, (44, 54, 86), (vx + 2, vy + 2, vw - 4, vh - 4))
+        pygame.draw.rect(surface, VILLAGE_WARM, (vx + 7, vy + 9, 5, 5))
+        if vw > 30:
+            pygame.draw.rect(surface, VILLAGE_WARM, (vx + 18, vy + 9, 5, 5))
+
+    # Cyprès cubique sombre au premier plan à gauche
+    cx = 165
+    for seg_i, (sw, sh) in enumerate([(52, 48), (44, 54), (36, 58), (26, 52), (16, 38)]):
+        sy = HEIGHT - 135 - (seg_i + 1) * 44
+        sx = cx - sw // 2 + int(math.sin(ticks * 0.002 + seg_i) * 2)
+        pygame.draw.rect(surface, OUTLINE, (sx - 1, sy - 1, sw + 2, sh + 2))
+        pygame.draw.rect(surface, CYPRESS_DARK, (sx, sy, sw, sh))
+
+    # Premier plan voxel sombre en bas
+    for bx in range(0, WIDTH + block, block):
+        for by in range(HEIGHT - 135, HEIGHT + block, block):
+            pygame.draw.rect(surface, (18, 24, 44), (bx, by, block, block))
+            pygame.draw.rect(surface, OUTLINE, (bx, by, block, block), 1)
+
+
+def create_strokes(count=85):
+    strokes = []
+    palette = [SWIRL_BLUE, SWIRL_LIGHT, STAR_GOLD]
+    weights = [0.42, 0.36, 0.22]
+    for _ in range(count):
+        col = random.choices(palette, weights=weights, k=1)[0]
+        strokes.append(
+            VoxelBrushStroke(
+                random.uniform(40, WIDTH - 40),
+                random.uniform(80, 420),
+                col,
+            )
+        )
+    return strokes
+
+
+strokes = create_strokes(85)
+stars = [
+    VoxelStar(250, 145),
+    VoxelStar(420, 115),
+    VoxelStar(625, 155),
+    VoxelStar(355, 255),
+]
+traveler = LittleVoxelTraveler(640, HEIGHT - 122)
+
+running = True
+while running:
+    mouse_pos = pygame.mouse.get_pos()
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            mx, my = mouse_pos
+            if 80 <= my <= 430 and len(stars) < 12:
+                stars.append(VoxelStar(mx, my))
+                for _ in range(8):
+                    strokes.append(VoxelBrushStroke(mx, my, STAR_GOLD, speed_scale=1.35))
+        elif event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_b:
+                for st in create_strokes(25):
+                    st.speed_scale = 1.45
+                    strokes.append(st)
+            elif event.key == pygame.K_r:
+                strokes = create_strokes(85)
+                stars = [
+                    VoxelStar(250, 145),
+                    VoxelStar(420, 115),
+                    VoxelStar(625, 155),
+                    VoxelStar(355, 255),
+                ]
+
+    if len(strokes) > 150:
+        strokes = strokes[-150:]
+
+    ticks = pygame.time.get_ticks()
+    for s in strokes:
+        s.update(mouse_pos, ticks)
+    for st in stars:
+        st.update()
+    traveler.update()
+
+    draw_van_gogh_voxel_scene(screen, ticks)
+
+    for s in strokes:
+        s.draw(screen)
+    for st in stars:
+        st.draw(screen)
+    traveler.draw(screen)
+
+    title_txt = font_medium.render("STARRY NIGHT VOXEL SWIRL — VAN GOGH TRIBUTE", True, TEXT_COLOR)
+    screen.blit(title_txt, (WIDTH // 2 - title_txt.get_width() // 2, 12))
+
+    stats_txt = font_small.render(
+        f"Touches : {len(strokes)} | Étoiles : {len(stars)}",
+        True,
+        STAR_GOLD,
+    )
+    screen.blit(stats_txt, (40, 42))
+
+    inst_txt = font_small.render("CLIC CIEL : Étoile dorée | B : Vague | SOURIS : Guider le flux | R : Reset", True, GRAY)
+    screen.blit(inst_txt, (WIDTH - inst_txt.get_width() - 40, 42))
+
+    pygame.display.flip()
+    clock.tick(60)
+
+pygame.quit()
+sys.exit()
