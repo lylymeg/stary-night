@@ -7,13 +7,29 @@ pygame.init()
 
 WIDTH, HEIGHT = 950, 650
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Starry Night Voxel Swirl — Sunflowers & Star Shower")
+pygame.display.set_caption("Starry Night Voxel Swirl — Black Cat & Golden Night")
 clock = pygame.time.Clock()
 
-# Palette inspirée de Van Gogh en version voxel
-SKY_DEEP = (14, 24, 58)
-SWIRL_BLUE = (48, 86, 152)
-SWIRL_LIGHT = (108, 162, 214)
+# Modes d'ambiance : Nuit Bleue Classique / Nuit Dorée
+NIGHT_MODES = [
+    {
+        "name": "Nuit Bleue",
+        "sky": (14, 24, 58),
+        "swirl_a": (48, 86, 152),
+        "swirl_b": (108, 162, 214),
+        "hill": (20, 28, 56),
+        "ground": (18, 24, 44),
+    },
+    {
+        "name": "Nuit Dorée",
+        "sky": (24, 19, 44),
+        "swirl_a": (86, 62, 128),
+        "swirl_b": (218, 168, 74),
+        "hill": (32, 24, 48),
+        "ground": (24, 19, 36),
+    },
+]
+
 STAR_GOLD = (255, 218, 88)
 STAR_HALO = (255, 236, 158)
 SUNFLOWER_PETAL = (252, 198, 42)
@@ -21,9 +37,11 @@ SUNFLOWER_BRIGHT = (255, 226, 92)
 SUNFLOWER_CENTER = (92, 54, 34)
 STEM_GREEN = (62, 118, 58)
 CYPRESS_DARK = (24, 34, 38)
-HILL_DARK = (20, 28, 56)
 VILLAGE_WARM = (255, 206, 108)
-OUTLINE = (16, 18, 30)
+CAT_BLACK = (28, 28, 42)
+CAT_HIGHLIGHT = (56, 56, 78)
+CAT_EYE = (255, 224, 96)
+OUTLINE = (14, 15, 24)
 TEXT_COLOR = (246, 248, 255)
 GRAY = (144, 154, 182)
 
@@ -146,12 +164,10 @@ class VoxelSunflower:
         ix, iy = int(self.x), int(self.y)
         s = self.scale
 
-        # Tige cubique verte
         stem_h = int(34 * s)
         pygame.draw.rect(surface, OUTLINE, (ix - 3, iy - stem_h, 6, stem_h))
         pygame.draw.rect(surface, STEM_GREEN, (ix - 2, iy - stem_h + 1, 4, stem_h - 2))
 
-        # Fleur de tournesol cubique
         fx, fy = ix + sway, iy - stem_h - int(8 * s)
         pw = int(20 * s)
         ph = int(20 * s)
@@ -159,46 +175,60 @@ class VoxelSunflower:
         pygame.draw.rect(surface, SUNFLOWER_PETAL, (fx - pw // 2, fy - ph // 2, pw, ph))
         pygame.draw.rect(surface, SUNFLOWER_BRIGHT, (fx - pw // 2 + 2, fy - ph // 2 + 2, pw - 4, ph - 4))
 
-        # Cœur brun cubique
         cw = int(10 * s)
         ch = int(10 * s)
         pygame.draw.rect(surface, SUNFLOWER_CENTER, (fx - cw // 2, fy - ch // 2, cw, ch))
 
 
-class LittleVoxelTraveler:
+class VoxelBlackCat:
     def __init__(self, x, y):
         self.x = float(x)
         self.y = float(y)
-        self.vx = 1.15
         self.phase = 0.0
 
     def update(self):
-        self.phase += 0.14
-        self.x += self.vx
-        if self.x < 80:
-            self.x = 80
-            self.vx = abs(self.vx)
-        elif self.x > WIDTH - 80:
-            self.x = WIDTH - 80
-            self.vx = -abs(self.vx)
+        self.phase += 0.05
 
     def draw(self, surface):
         ix, iy = int(self.x), int(self.y)
-        hop = -abs(int(math.sin(self.phase) * 3))
-        d = 1 if self.vx >= 0 else -1
+        tail_sway = int(math.sin(self.phase * 1.4) * 4)
+        blink = int(math.sin(self.phase * 0.6) * 20) == 10
 
-        pygame.draw.rect(surface, OUTLINE, (ix - 10, iy - 16 + hop, 20, 16))
-        pygame.draw.rect(surface, (238, 240, 250), (ix - 8, iy - 14 + hop, 16, 12))
-        pygame.draw.rect(surface, OUTLINE, (ix - 9, iy - 28 + hop, 18, 13))
-        pygame.draw.rect(surface, (238, 240, 250), (ix - 7, iy - 26 + hop, 14, 9))
-        pygame.draw.rect(surface, OUTLINE, (ix - 11, iy - 33 + hop, 22, 6))
-        pygame.draw.rect(surface, STAR_GOLD, (ix - 9, iy - 31 + hop, 18, 3))
-        eye_x = ix + (3 if d == 1 else -5)
-        pygame.draw.rect(surface, OUTLINE, (eye_x, iy - 22 + hop, 3, 3))
+        # Queue cubique ondulante à droite
+        pygame.draw.rect(surface, OUTLINE, (ix + 10, iy - 12 + tail_sway // 2, 12, 6))
+        pygame.draw.rect(surface, CAT_BLACK, (ix + 11, iy - 11 + tail_sway // 2, 10, 4))
+        pygame.draw.rect(surface, OUTLINE, (ix + 18, iy - 20 + tail_sway, 6, 10))
+        pygame.draw.rect(surface, CAT_BLACK, (ix + 19, iy - 19 + tail_sway, 4, 8))
+
+        # Corps assis cubique noir
+        pygame.draw.rect(surface, OUTLINE, (ix - 12, iy - 18, 24, 18))
+        pygame.draw.rect(surface, CAT_BLACK, (ix - 10, iy - 16, 20, 14))
+        pygame.draw.rect(surface, CAT_HIGHLIGHT, (ix - 7, iy - 14, 6, 10))
+
+        # Tête cubique relevée vers le ciel
+        pygame.draw.rect(surface, OUTLINE, (ix - 11, iy - 32, 22, 16))
+        pygame.draw.rect(surface, CAT_BLACK, (ix - 9, iy - 30, 18, 12))
+
+        # Oreilles pointues cubiques
+        pygame.draw.rect(surface, OUTLINE, (ix - 10, iy - 38, 6, 7))
+        pygame.draw.rect(surface, CAT_BLACK, (ix - 9, iy - 37, 4, 5))
+        pygame.draw.rect(surface, OUTLINE, (ix + 4, iy - 38, 6, 7))
+        pygame.draw.rect(surface, CAT_BLACK, (ix + 5, iy - 37, 4, 5))
+
+        # Grands yeux jaunes levés vers les étoiles
+        if blink:
+            pygame.draw.rect(surface, CAT_EYE, (ix - 6, iy - 25, 4, 1))
+            pygame.draw.rect(surface, CAT_EYE, (ix + 2, iy - 25, 4, 1))
+        else:
+            pygame.draw.rect(surface, CAT_EYE, (ix - 6, iy - 27, 4, 4))
+            pygame.draw.rect(surface, CAT_EYE, (ix + 2, iy - 27, 4, 4))
+            pygame.draw.rect(surface, OUTLINE, (ix - 5, iy - 26, 2, 3))
+            pygame.draw.rect(surface, OUTLINE, (ix + 3, iy - 26, 2, 3))
 
 
-def draw_van_gogh_voxel_scene(surface, ticks):
-    surface.fill(SKY_DEEP)
+def draw_van_gogh_voxel_scene(surface, mode, ticks):
+    sky_bg = mode["sky"]
+    surface.fill(sky_bg)
 
     # Croissant de lune voxel doré
     mx, my = WIDTH - 145, 118
@@ -207,7 +237,7 @@ def draw_van_gogh_voxel_scene(surface, ticks):
     surface.blit(halo, (mx - 48, my - 48))
     pygame.draw.rect(surface, OUTLINE, (mx - 20, my - 20, 40, 40))
     pygame.draw.rect(surface, STAR_GOLD, (mx - 18, my - 18, 36, 36))
-    pygame.draw.rect(surface, SKY_DEEP, (mx - 6, my - 16, 26, 26))
+    pygame.draw.rect(surface, sky_bg, (mx - 6, my - 16, 26, 26))
 
     # Collines cubiques à l'horizon
     block = 24
@@ -215,7 +245,7 @@ def draw_van_gogh_voxel_scene(surface, ticks):
         hill_h = int(75 + math.sin(bx * 0.008) * 28 + math.cos(bx * 0.015) * 14)
         top_y = HEIGHT - 155 - hill_h
         for by in range(top_y, HEIGHT - 90, block):
-            pygame.draw.rect(surface, HILL_DARK, (bx, by, block, block))
+            pygame.draw.rect(surface, mode["hill"], (bx, by, block, block))
             pygame.draw.rect(surface, OUTLINE, (bx, by, block, block), 1)
 
     # Petit village cubique
@@ -238,13 +268,13 @@ def draw_van_gogh_voxel_scene(surface, ticks):
     # Premier plan voxel sombre en bas
     for bx in range(0, WIDTH + block, block):
         for by in range(HEIGHT - 135, HEIGHT + block, block):
-            pygame.draw.rect(surface, (18, 24, 44), (bx, by, block, block))
+            pygame.draw.rect(surface, mode["ground"], (bx, by, block, block))
             pygame.draw.rect(surface, OUTLINE, (bx, by, block, block), 1)
 
 
-def create_strokes(count=85):
+def create_strokes(mode, count=85):
     strokes = []
-    palette = [SWIRL_BLUE, SWIRL_LIGHT, STAR_GOLD]
+    palette = [mode["swirl_a"], mode["swirl_b"], STAR_GOLD]
     weights = [0.42, 0.36, 0.22]
     for _ in range(count):
         col = random.choices(palette, weights=weights, k=1)[0]
@@ -258,7 +288,8 @@ def create_strokes(count=85):
     return strokes
 
 
-strokes = create_strokes(85)
+mode_idx = 0
+strokes = create_strokes(NIGHT_MODES[mode_idx], 85)
 stars = [
     VoxelStar(250, 145),
     VoxelStar(420, 115),
@@ -273,11 +304,12 @@ sunflowers = [
 ]
 falling_stars = []
 shower_timer = 0
-traveler = LittleVoxelTraveler(540, HEIGHT - 96)
+black_cat = VoxelBlackCat(540, HEIGHT - 64)
 
 running = True
 while running:
     mouse_pos = pygame.mouse.get_pos()
+    current_mode = NIGHT_MODES[mode_idx]
 
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -291,16 +323,20 @@ while running:
             elif HEIGHT - 125 <= my <= HEIGHT - 25 and len(sunflowers) < 18:
                 sunflowers.append(VoxelSunflower(mx, my, scale=random.choice([0.85, 1.0, 1.1])))
         elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_e:
+            if event.key == pygame.K_g:
+                mode_idx = (mode_idx + 1) % len(NIGHT_MODES)
+                strokes = create_strokes(NIGHT_MODES[mode_idx], 85)
+            elif event.key == pygame.K_e:
                 shower_timer = 90
                 for _ in range(8):
                     falling_stars.append(FallingStar())
             elif event.key == pygame.K_b:
-                for st in create_strokes(25):
+                for st in create_strokes(current_mode, 25):
                     st.speed_scale = 1.45
                     strokes.append(st)
             elif event.key == pygame.K_r:
-                strokes = create_strokes(85)
+                mode_idx = 0
+                strokes = create_strokes(NIGHT_MODES[mode_idx], 85)
                 stars = [
                     VoxelStar(250, 145),
                     VoxelStar(420, 115),
@@ -331,9 +367,9 @@ while running:
         fs.update()
         if fs.life <= 0:
             falling_stars.remove(fs)
-    traveler.update()
+    black_cat.update()
 
-    draw_van_gogh_voxel_scene(screen, ticks)
+    draw_van_gogh_voxel_scene(screen, current_mode, ticks)
 
     for s in strokes:
         s.draw(screen)
@@ -343,19 +379,19 @@ while running:
         fs.draw(screen)
     for sf in sorted(sunflowers, key=lambda item: item.y):
         sf.draw(screen, ticks)
-    traveler.draw(screen)
+    black_cat.draw(screen)
 
-    title_txt = font_medium.render("STARRY NIGHT VOXEL SWIRL — TOURNESOLS & PLUIE D'ÉTOILES", True, TEXT_COLOR)
+    title_txt = font_medium.render("STARRY NIGHT VOXEL SWIRL — CHAT NOIR & NUIT DORÉE", True, TEXT_COLOR)
     screen.blit(title_txt, (WIDTH // 2 - title_txt.get_width() // 2, 12))
 
     stats_txt = font_small.render(
-        f"Tournesols : {len(sunflowers)} | Étoiles : {len(stars)}",
+        f"Mode : {current_mode['name']} | Tournesols : {len(sunflowers)} | Étoiles : {len(stars)}",
         True,
         SUNFLOWER_BRIGHT,
     )
     screen.blit(stats_txt, (40, 42))
 
-    inst_txt = font_small.render("CLIC : Étoile / Tournesol | E : Pluie d'étoiles | B : Vague | R : Reset", True, GRAY)
+    inst_txt = font_small.render("CLIC : Étoile / Tournesol | G : Nuit Dorée | E : Pluie d'étoiles | R : Reset", True, GRAY)
     screen.blit(inst_txt, (WIDTH - inst_txt.get_width() - 40, 42))
 
     pygame.display.flip()
